@@ -22,6 +22,32 @@ describe("Autoflow asynchronous owner", () => {
     release?.([]);
     editor.destroy();
   });
+
+  it("reflows the captured ranges after a direction-only selection change", async () => {
+    editor.setText("alpha beta gamma delta\n\none two three four");
+    const selected = new Range([2, 0], [2, 18]);
+    editor.setSelectedBufferRanges([new Range([0, 3], [0, 3]), selected]);
+    const readSelections = spyOn(editor, "getSelectedBufferRanges").and.callThrough();
+    const pending = main.reflowSelection(editor);
+
+    editor.getLastSelection().setBufferRange(selected, { reversed: true });
+    release([new Range([0, 0], [0, 22])]);
+
+    await pending;
+    expect(editor.getText()).toBe("alpha beta\ngamma\ndelta\n\none two\nthree four");
+    expect(readSelections.calls.count()).toBe(1);
+  });
+
+  it("discards paragraph ranges when a cursor moves while the request is pending", async () => {
+    const original = editor.getText();
+    const pending = main.reflowSelection(editor);
+    editor.setCursorBufferPosition([0, 6]);
+    release([new Range([0, 0], [0, original.length])]);
+
+    await pending;
+    expect(editor.getText()).toBe(original);
+  });
+
   for (const reactivate of [false, true])
     it(`does not reflow after deactivation (reactivation ${reactivate})`, async () => {
       const original = editor.getText();

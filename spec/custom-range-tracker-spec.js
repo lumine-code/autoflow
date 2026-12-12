@@ -7,6 +7,20 @@ describe("Autoflow custom range tracking", () => {
   });
   afterEach(() => editor.destroy());
 
+  it("cancels source reflow after a selection change without rereading ranges on each check", async () => {
+    const original = "alpha beta gamma delta";
+    editor.setText(original);
+    editor.selectAll();
+    const ranges = editor.getSelectedBufferRanges();
+    const readSelections = spyOn(editor, "getSelectedBufferRanges").and.callThrough();
+    const pending = main.reflowSourceRanges(editor, ranges, { wrapColumn: 10, tabLength: 2 });
+    editor.setCursorBufferPosition([0, 4]);
+
+    await expectAsync(pending).toBeRejectedWith(jasmine.objectContaining({ name: "AbortError" }));
+    expect(editor.getText()).toBe(original);
+    expect(readSelections.calls.count()).toBeLessThanOrEqual(1);
+  });
+
   it("reflows separate source ranges despite its own intermediate selection changes", async () => {
     const original = "alpha beta gamma delta\n\none two three four";
     editor.setText(original);
