@@ -62,6 +62,12 @@ describe("Autoflow multiple selections", () => {
         [2, 18],
       ],
     ]);
+    const measure = spyOn(editor.getBuffer(), "getTextLengthInRange").and.callThrough();
+    const read = editor.getTextInRange.bind(editor);
+    spyOn(editor, "getTextInRange").and.callFake((range) => {
+      expect(measure).toHaveBeenCalledWith(range);
+      return read(range);
+    });
     dispatch();
     expect(editor.getText()).toBe("alpha beta\ngamma\ndelta\n\none two\nthree four");
     editor.undo();
