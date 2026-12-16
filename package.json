@@ -40,7 +40,7 @@
     }
   },
   "dependencies": {
-    "@lumine-code/underscore-plus": "github:lumine-code/underscore-plus#a6d2465e052d7701d0996ed30e08aed82a699e49"
+    "@lumine-code/underscore-plus": "github:lumine-code/underscore-plus#71f1014a342b436806b42cb8621cb48cfde137ef"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
