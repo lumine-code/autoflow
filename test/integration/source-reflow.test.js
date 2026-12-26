@@ -1,11 +1,13 @@
+const { describe, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const { TextBuffer } = require("lumine");
 
 describe("source-backed reflow", () => {
   let buffer;
   afterEach(() => buffer?.destroy());
   it("matches existing whitespace, comment, LaTeX and Unicode semantics", async () => {
-    const { reflowSource } = require("../lib/source-reflow");
-    const legacy = require("../lib/autoflow");
+    const { reflowSource } = require("../../lib/source-reflow");
+    const legacy = require("../../lib/autoflow");
     const cases = [
       "",
       " a ",
@@ -37,9 +39,11 @@ describe("source-backed reflow", () => {
     for (const text of cases) {
       buffer = new TextBuffer(text);
       const options = { wrapColumn: 20, tabLength: 4 };
-      expect((await reflowSource(buffer.getTextSnapshot(), options)).toString())
-        .withContext(JSON.stringify(text.slice(0, 100)))
-        .toBe(legacy.reflow(text, options));
+      assert.equal(
+        (await reflowSource(buffer.getTextSnapshot(), options)).toString(),
+        legacy.reflow(text, options),
+        JSON.stringify(text.slice(0, 100)),
+      );
       buffer.destroy();
       buffer = null;
     }
@@ -48,28 +52,27 @@ describe("source-backed reflow", () => {
   it("reflows an indentation prefix too long for a generated RegExp", async () => {
     const prefix = " ".repeat(40000);
     buffer = new TextBuffer(prefix + "body more words");
-    const { reflowSource } = require("../lib/source-reflow");
+    const { reflowSource } = require("../../lib/source-reflow");
     const result = await reflowSource(buffer.getTextSnapshot(), { wrapColumn: 20, tabLength: 4 });
-    expect(result.toString()).toBe(prefix + "body\n" + prefix + "more\n" + prefix + "words");
+    assert.equal(result.toString(), prefix + "body\n" + prefix + "more\n" + prefix + "words");
   });
 
   it("keeps an indivisible word larger than the runtime string limit intact", async () => {
-    jasmine.useRealClock();
     buffer = new TextBuffer("x".repeat(32768));
     let source = buffer.getTextSnapshot();
     while (source.length <= require("node:buffer").constants.MAX_STRING_LENGTH)
       source = source.replace(source.length, source.length, source);
-    const { reflowSource } = require("../lib/source-reflow");
+    const { reflowSource } = require("../../lib/source-reflow");
     const result = await reflowSource(source, { wrapColumn: 80, tabLength: 2 });
-    expect(result.length).toBe(source.length);
-    expect(result.equals(source)).toBe(true);
+    assert.equal(result.length, source.length);
+    assert.equal(result.equals(source), true);
   });
 
   it("cancels source preparation without changing its buffer", async () => {
     buffer = new TextBuffer("word words more\n".repeat(100000));
-    const { reflowSource } = require("../lib/source-reflow");
+    const { reflowSource } = require("../../lib/source-reflow");
     let checks = 0;
-    await expectAsync(
+    await assert.rejects(
       reflowSource(
         buffer.getTextSnapshot(),
         { wrapColumn: 20, tabLength: 4 },
@@ -79,7 +82,8 @@ describe("source-backed reflow", () => {
           },
         },
       ),
-    ).toBeRejectedWith(jasmine.objectContaining({ name: "AbortError" }));
-    expect(buffer.lineForRow(0)).toBe("word words more");
+      { name: "AbortError" },
+    );
+    assert.equal(buffer.lineForRow(0), "word words more");
   });
 });

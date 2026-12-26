@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const { Range } = require("lumine");
 describe("Autoflow asynchronous owner", () => {
   // Processing fixtures use a real grammar; None deliberately disables this package.
@@ -6,36 +8,35 @@ describe("Autoflow asynchronous owner", () => {
   });
 
   let main, editor, release;
-  beforeEach(async () => {
+  beforeEach(async (t) => {
     main = (await lumine.packages.activatePackage("autoflow")).mainModule;
     lumine.config.set("editor.preferredLineLength", 10);
     editor = await lumine.workspace.open();
     editor.setText("one two three four five six seven eight");
     editor.getBuffer().getLanguageMode().asynchronousSyntax = true;
-    spyOn(editor, "getParagraphRangesForBufferRows").and.returnValue(
-      new Promise((resolve) => {
-        release = resolve;
-      }),
-    );
+    const pendingResult = new Promise((resolve) => {
+      release = resolve;
+    });
+    t.mock.method(editor, "getParagraphRangesForBufferRows", () => pendingResult);
   });
   afterEach(() => {
     release?.([]);
     editor.destroy();
   });
 
-  it("reflows the captured ranges after a direction-only selection change", async () => {
+  it("reflows the captured ranges after a direction-only selection change", async (t) => {
     editor.setText("alpha beta gamma delta\n\none two three four");
     const selected = new Range([2, 0], [2, 18]);
     editor.setSelectedBufferRanges([new Range([0, 3], [0, 3]), selected]);
-    const readSelections = spyOn(editor, "getSelectedBufferRanges").and.callThrough();
+    const readSelections = t.mock.method(editor, "getSelectedBufferRanges");
     const pending = main.reflowSelection(editor);
 
     editor.getLastSelection().setBufferRange(selected, { reversed: true });
     release([new Range([0, 0], [0, 22])]);
 
     await pending;
-    expect(editor.getText()).toBe("alpha beta\ngamma\ndelta\n\none two\nthree four");
-    expect(readSelections.calls.count()).toBe(1);
+    assert.equal(editor.getText(), "alpha beta\ngamma\ndelta\n\none two\nthree four");
+    assert.equal(readSelections.mock.callCount(), 1);
   });
 
   it("discards paragraph ranges when a cursor moves while the request is pending", async () => {
@@ -45,7 +46,7 @@ describe("Autoflow asynchronous owner", () => {
     release([new Range([0, 0], [0, original.length])]);
 
     await pending;
-    expect(editor.getText()).toBe(original);
+    assert.equal(editor.getText(), original);
   });
 
   for (const reactivate of [false, true])
@@ -56,10 +57,11 @@ describe("Autoflow asynchronous owner", () => {
       if (reactivate) await lumine.packages.activatePackage("autoflow");
       release([new Range([0, 0], [0, original.length])]);
       await pending;
-      expect(editor.getText()).toBe(original);
-      expect(editor.getParagraphRangesForBufferRows.calls.first().args[1].signal.aborted).toBe(
+      assert.equal(editor.getText(), original);
+      assert.equal(
+        editor.getParagraphRangesForBufferRows.mock.calls.at(0).arguments[1].signal.aborted,
         true,
       );
-      expect(main.pendingReflows.size).toBe(0);
+      assert.ok(main.pendingReflows.size === 0);
     });
 });

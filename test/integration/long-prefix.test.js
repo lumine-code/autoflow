@@ -1,3 +1,5 @@
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("Autoflow oversized first words with prefixes", () => {
   // Processing fixtures use a real grammar; None deliberately disables this package.
   beforeEach(async () => {
@@ -19,9 +21,9 @@ describe("Autoflow oversized first words with prefixes", () => {
       editor.setText(input);
       editor.selectAll();
       lumine.packages.getActivePackage("autoflow").mainModule.reflowSelection(editor);
-      expect(editor.getText()).toBe(expected);
+      assert.equal(editor.getText(), expected);
       editor.undo();
-      expect(editor.getText()).toBe(input);
+      assert.equal(editor.getText(), input);
     });
   }
 });

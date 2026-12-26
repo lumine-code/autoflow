@@ -1,3 +1,6 @@
+const { isDeepStrictEqual } = require("node:util");
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("Autoflow multiple selections", () => {
   // Processing fixtures use a real grammar; None deliberately disables this package.
   beforeEach(async () => {
@@ -6,12 +9,12 @@ describe("Autoflow multiple selections", () => {
 
   let editor;
 
-  beforeEach(async () => {
+  beforeEach(async (t) => {
     for (const method of ["openExternal", "openPath", "showItemInFolder", "openApplication"]) {
-      spyOn(lumine.shell, method).and.resolveTo();
+      t.mock.method(lumine.shell, method, async () => {});
     }
-    spyOn(lumine.application, "openWindow").and.resolveTo();
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    t.mock.method(lumine.application, "openWindow", async () => {});
+    globalThis.attachToDOM(lumine.workspace.getElement());
     await lumine.packages.activatePackage("autoflow");
     lumine.config.set("editor.preferredLineLength", 10);
     editor = await lumine.workspace.open();
@@ -25,31 +28,36 @@ describe("Autoflow multiple selections", () => {
     const workspace = lumine.workspace.getElement();
     editor.setText("alpha beta gamma delta");
     lumine.commands.dispatch(workspace, "autoflow:reflow-selection");
-    expect(editor.getText()).toBe("alpha beta gamma delta");
-    expect(lumine.commands.canDispatch(workspace, "autoflow:reflow-selection")).toBe(false);
-    expect(
+    assert.equal(editor.getText(), "alpha beta gamma delta");
+    assert.equal(lumine.commands.canDispatch(workspace, "autoflow:reflow-selection"), false);
+    assert.ok(
       lumine.keymaps.findKeyBindings({
         target: editor.getElement(),
         command: "autoflow:reflow-selection",
-      }).length,
-    ).toBeGreaterThan(0);
+      }).length > 0,
+    );
     const mini = lumine.workspace.buildTextEditor({ mini: true });
     workspace.appendChild(mini.getElement());
-    expect(lumine.commands.canDispatch(mini.getElement(), "autoflow:reflow-selection")).toBe(false);
-    mini.destroy();
-    editor.setReadOnly(true);
-    expect(lumine.commands.canDispatch(editor.getElement(), "autoflow:reflow-selection")).toBe(
+    assert.equal(
+      lumine.commands.canDispatch(mini.getElement(), "autoflow:reflow-selection"),
       false,
     );
-    expect(
+    mini.destroy();
+    editor.setReadOnly(true);
+    assert.equal(
+      lumine.commands.canDispatch(editor.getElement(), "autoflow:reflow-selection"),
+      false,
+    );
+    assert.deepEqual(
       lumine.keymaps.findKeyBindings({
         target: editor.getElement(),
         command: "autoflow:reflow-selection",
       }),
-    ).toEqual([]);
+      [],
+    );
   });
 
-  it("reflows every selected range as one undoable operation", () => {
+  it("reflows every selected range as one undoable operation", (t) => {
     const original = "alpha beta gamma delta\n\none two three four";
     editor.setText(original);
     editor.setSelectedBufferRanges([
@@ -62,16 +70,16 @@ describe("Autoflow multiple selections", () => {
         [2, 18],
       ],
     ]);
-    const measure = spyOn(editor.getBuffer(), "getTextLengthInRange").and.callThrough();
+    const measure = t.mock.method(editor.getBuffer(), "getTextLengthInRange");
     const read = editor.getTextInRange.bind(editor);
-    spyOn(editor, "getTextInRange").and.callFake((range) => {
-      expect(measure).toHaveBeenCalledWith(range);
+    t.mock.method(editor, "getTextInRange", (range) => {
+      assert.ok(measure.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [range])));
       return read(range);
     });
     dispatch();
-    expect(editor.getText()).toBe("alpha beta\ngamma\ndelta\n\none two\nthree four");
+    assert.equal(editor.getText(), "alpha beta\ngamma\ndelta\n\none two\nthree four");
     editor.undo();
-    expect(editor.getText()).toBe(original);
+    assert.equal(editor.getText(), original);
   });
 
   it("reflows the paragraph at every empty selection", () => {
@@ -87,12 +95,12 @@ describe("Autoflow multiple selections", () => {
       ],
     ]);
     dispatch();
-    expect(editor.getText()).toBe("alpha beta\ngamma\ndelta\n\none two\nthree four");
+    assert.equal(editor.getText(), "alpha beta\ngamma\ndelta\n\none two\nthree four");
   });
 
-  it("reflows a shared paragraph once", () => {
+  it("reflows a shared paragraph once", (t) => {
     const main = lumine.packages.getActivePackage("autoflow").mainModule;
-    spyOn(main, "reflow").and.callThrough();
+    t.mock.method(main, "reflow");
     editor.setText("alpha beta gamma delta");
     editor.setSelectedBufferRanges([
       [
@@ -105,8 +113,8 @@ describe("Autoflow multiple selections", () => {
       ],
     ]);
     dispatch();
-    expect(editor.getText()).toBe("alpha beta\ngamma\ndelta");
-    expect(main.reflow.calls.count()).toBe(1);
+    assert.equal(editor.getText(), "alpha beta\ngamma\ndelta");
+    assert.equal(main.reflow.mock.callCount(), 1);
   });
 
   it("leaves a read-only editor unchanged", () => {
@@ -115,6 +123,6 @@ describe("Autoflow multiple selections", () => {
     editor.selectAll();
     editor.setReadOnly(true);
     dispatch();
-    expect(editor.getText()).toBe(original);
+    assert.equal(editor.getText(), original);
   });
 });

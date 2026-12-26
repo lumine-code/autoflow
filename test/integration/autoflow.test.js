@@ -1,3 +1,5 @@
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("Autoflow package", () => {
   let [autoflow, editor, editorElement] = [];
   const tabLength = 4;
@@ -10,7 +12,7 @@ describe("Autoflow package", () => {
       lumine.config.set("editor.preferredLineLength", 30);
       lumine.config.set("editor.tabLength", tabLength);
 
-      jasmine.attachToDOM(lumine.workspace.getElement());
+      globalThis.attachToDOM(lumine.workspace.getElement());
       await lumine.workspace.open();
 
       editor = lumine.workspace.getActiveTextEditor();
@@ -32,10 +34,13 @@ describe("Autoflow package", () => {
       editor.selectAll();
       await lumine.commands.dispatch(editorElement, "autoflow:reflow-selection");
 
-      expect(editor.getText()).toBe(`\
+      assert.equal(
+        editor.getText(),
+        `\
 foo
 bar\
-`);
+`,
+      );
     });
 
     it("uses the editor's current preferred line length override", async () => {
@@ -44,14 +49,14 @@ bar\
       editor.selectAll();
       await lumine.commands.dispatch(editorElement, "autoflow:reflow-selection");
 
-      expect(editor.getText()).toBe("foo\nbar");
-      expect(lumine.config.get("editor.preferredLineLength")).toBe(30);
+      assert.equal(editor.getText(), "foo\nbar");
+      assert.equal(lumine.config.get("editor.preferredLineLength"), 30);
 
       editor.update({ preferredLineLength: 7 });
       editor.selectAll();
       await lumine.commands.dispatch(editorElement, "autoflow:reflow-selection");
 
-      expect(editor.getText()).toBe("foo bar");
+      assert.equal(editor.getText(), "foo bar");
     });
 
     it("rearranges line breaks in the current selection to ensure lines are shorter than config.editor.preferredLineLength honoring tabLength", async () => {
@@ -63,7 +68,8 @@ bar\
       await lumine.commands.dispatch(editorElement, "autoflow:reflow-selection");
 
       const exedOut = editor.getText().replace(/\t/g, Array(tabLength + 1).join("X"));
-      expect(exedOut).toBe(
+      assert.equal(
+        exedOut,
         "XXXXXXXXThis is the first\nXXXXXXXXparagraph and it is\nXXXXXXXXlonger than the\nXXXXXXXXpreferred line length\nXXXXXXXXso it should be\nXXXXXXXXreflowed.\n\nXXXXXXXXThis is a short\nXXXXXXXXparagraph.\n\nXXXXXXXXAnother long\nXXXXXXXXparagraph, it should\nXXXXXXXXalso be reflowed with\nXXXXXXXXthe use of this single\nXXXXXXXXcommand.",
       );
     });
@@ -80,7 +86,9 @@ Another long paragraph, it should also be reflowed with the use of this single c
       editor.selectAll();
       await lumine.commands.dispatch(editorElement, "autoflow:reflow-selection");
 
-      expect(editor.getText()).toBe(`\
+      assert.equal(
+        editor.getText(),
+        `\
 This is the first paragraph
 and it is longer than the
 preferred line length so it
@@ -92,7 +100,8 @@ Another long paragraph, it
 should also be reflowed with
 the use of this single
 command.\
-`);
+`,
+      );
     });
 
     it("is not confused when the selection boundary is between paragraphs", async () => {
@@ -111,7 +120,9 @@ converted into a space.
       editor.selectToBufferPosition([6, 0]);
       await lumine.commands.dispatch(editorElement, "autoflow:reflow-selection");
 
-      expect(editor.getText()).toBe(`\
+      assert.equal(
+        editor.getText(),
+        `\
 v--- SELECTION STARTS AT THE BEGINNING OF THE NEXT LINE (pos 1,0)
 
 The preceding newline should
@@ -124,7 +135,8 @@ and not converted into a
 space.
 
 ^--- SELECTION ENDS AT THE BEGINNING OF THE PREVIOUS LINE (pos 6,0)\
-`);
+`,
+      );
     });
 
     it("reflows the current paragraph if nothing is selected", async () => {
@@ -143,7 +155,9 @@ This is a following paragraph, which shouldn't be modified by a reflow of the pr
       editor.setCursorBufferPosition([3, 5]);
       await lumine.commands.dispatch(editorElement, "autoflow:reflow-selection");
 
-      expect(editor.getText()).toBe(`\
+      assert.equal(
+        editor.getText(),
+        `\
 This is a preceding paragraph, which shouldn't be modified by a reflow of the following paragraph.
 
 The quick brown fox jumps over
@@ -155,7 +169,8 @@ no relevance to this test.
 
 This is a following paragraph, which shouldn't be modified by a reflow of the preciding paragraph.
 \
-`);
+`,
+      );
     });
 
     it("allows for single words that exceed the preferred wrap column length", async () => {
@@ -166,30 +181,33 @@ This is a following paragraph, which shouldn't be modified by a reflow of the pr
       editor.selectAll();
       await lumine.commands.dispatch(editorElement, "autoflow:reflow-selection");
 
-      expect(editor.getText()).toBe(`\
+      assert.equal(
+        editor.getText(),
+        `\
 this-is-a-super-long-word-that-shouldn't-break-autoflow
 and these are some smaller
 words\
-`);
+`,
+      );
     });
   });
 
   describe("reflowing text", () => {
-    beforeEach(() => (autoflow = require("../lib/autoflow")));
+    beforeEach(() => (autoflow = require("../../lib/autoflow")));
 
     it("preserves multiple blank lines at both selection boundaries", () => {
       const text = "\n\nalpha beta gamma\n\n\n";
-      expect(autoflow.reflow(text, { wrapColumn: 10 })).toBe("\n\nalpha beta\ngamma\n\n\n");
+      assert.equal(autoflow.reflow(text, { wrapColumn: 10 }), "\n\nalpha beta\ngamma\n\n\n");
     });
 
     it("preserves whitespace on the boundary blank lines without adding it to the text", () => {
       const text = " \n\t\nalpha beta gamma\n \t\n";
-      expect(autoflow.reflow(text, { wrapColumn: 10 })).toBe(" \n\t\nalpha beta\ngamma\n \t\n");
+      assert.equal(autoflow.reflow(text, { wrapColumn: 10 }), " \n\t\nalpha beta\ngamma\n \t\n");
     });
 
     it("preserves a selection containing only blank lines", () => {
       const text = "\n\n\n";
-      expect(autoflow.reflow(text, { wrapColumn: 10 })).toBe(text);
+      assert.equal(autoflow.reflow(text, { wrapColumn: 10 }), text);
     });
 
     it("respects current paragraphs", () => {
@@ -214,7 +232,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus gravida nibh
 id magna ullamcorper tincidunt adipiscing lacinia a dui. Etiam quis erat dolor.
 rutrum nisl fermentum rhoncus. Duis blandit ligula facilisis fermentum.\
 `;
-      expect(autoflow.reflow(text, { wrapColumn: 80 })).toEqual(res);
+      assert.deepEqual(autoflow.reflow(text, { wrapColumn: 80 }), res);
     });
 
     it("respects indentation", () => {
@@ -240,7 +258,7 @@ aliquam ligula.
     erat dolor. rutrum nisl fermentum  rhoncus. Duis blandit ligula facilisis
     fermentum\
 `;
-      expect(autoflow.reflow(text, { wrapColumn: 80 })).toEqual(res);
+      assert.deepEqual(autoflow.reflow(text, { wrapColumn: 80 }), res);
     });
 
     it("respects prefixed text (comments!)", () => {
@@ -266,7 +284,7 @@ aliquam ligula.
   #  erat dolor. rutrum nisl fermentum  rhoncus. Duis blandit ligula facilisis
   #  fermentum\
 `;
-      expect(autoflow.reflow(text, { wrapColumn: 80 })).toEqual(res);
+      assert.deepEqual(autoflow.reflow(text, { wrapColumn: 80 }), res);
     });
 
     it("respects multiple prefixes (js/c comments)", () => {
@@ -280,7 +298,7 @@ aliquam ligula.\
 // Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus gravida et
 // enim eu orci tincidunt adipiscing aliquam ligula.\
 `;
-      expect(autoflow.reflow(text, { wrapColumn: 80 })).toEqual(res);
+      assert.deepEqual(autoflow.reflow(text, { wrapColumn: 80 }), res);
     });
 
     it("properly handles * prefix", () => {
@@ -298,7 +316,7 @@ aliquam ligula.
 
   * soidjfiojsoidj foi\
 `;
-      expect(autoflow.reflow(text, { wrapColumn: 80 })).toEqual(res);
+      assert.deepEqual(autoflow.reflow(text, { wrapColumn: 80 }), res);
     });
 
     it("does not throw invalid regular expression errors (regression)", () => {
@@ -306,7 +324,7 @@ aliquam ligula.
 *** Lorem ipsum dolor sit amet\
 `;
 
-      expect(autoflow.reflow(text, { wrapColumn: 80 })).toEqual(text);
+      assert.deepEqual(autoflow.reflow(text, { wrapColumn: 80 }), text);
     });
 
     it("handles different initial indentation", () => {
@@ -325,7 +343,7 @@ consectetur. Ex ex Lorem duis labore quis ad exercitation elit dolor non
 adipisicing. Pariatur commodo ullamco culpa dolor sunt enim. Ullamco dolore do
 ea nulla ut commodo minim consequat cillum ad velit quis.\
 `;
-      expect(autoflow.reflow(text, { wrapColumn: 80 })).toEqual(res);
+      assert.deepEqual(autoflow.reflow(text, { wrapColumn: 80 }), res);
     });
 
     it("properly handles CRLF", () => {
@@ -338,7 +356,7 @@ should be reflowed. This is a short line which should be reflowed with the
 following line. Another long line, it should also be reflowed with everything
 above it when it is all reflowed.\
 `;
-      expect(autoflow.reflow(text, { wrapColumn: 80 })).toEqual(res);
+      assert.deepEqual(autoflow.reflow(text, { wrapColumn: 80 }), res);
     });
 
     it("handles cyrillic text", () => {
@@ -352,7 +370,7 @@ above it when it is all reflowed.\
 медленно, как бы в нерешимости, отправился к К-ну мосту.\
 `;
 
-      expect(autoflow.reflow(text, { wrapColumn: 80 })).toEqual(res);
+      assert.deepEqual(autoflow.reflow(text, { wrapColumn: 80 }), res);
     });
 
     it("handles `yo` character properly", () => {
@@ -365,7 +383,7 @@ above it when it is all reflowed.\
 Ё\
 `;
 
-      expect(autoflow.reflow(text, { wrapColumn: 2 })).toEqual(res);
+      assert.deepEqual(autoflow.reflow(text, { wrapColumn: 2 }), res);
     });
 
     it("properly reflows // comments ", () => {
@@ -384,7 +402,7 @@ above it when it is all reflowed.\
 // Meditation microdosing distillery 8-bit humblebrag migas.\
 `;
 
-      expect(autoflow.reflow(text, { wrapColumn: 80 })).toEqual(res);
+      assert.deepEqual(autoflow.reflow(text, { wrapColumn: 80 }), res);
     });
 
     it("properly reflows /* comments ", () => {
@@ -403,7 +421,7 @@ above it when it is all reflowed.\
    Meditation microdosing distillery 8-bit humblebrag migas. */\
 `;
 
-      expect(autoflow.reflow(text, { wrapColumn: 80 })).toEqual(res);
+      assert.deepEqual(autoflow.reflow(text, { wrapColumn: 80 }), res);
     });
 
     it("properly reflows pound comments ", () => {
@@ -422,7 +440,7 @@ above it when it is all reflowed.\
 # microdosing distillery 8-bit humblebrag migas.\
 `;
 
-      expect(autoflow.reflow(text, { wrapColumn: 80 })).toEqual(res);
+      assert.deepEqual(autoflow.reflow(text, { wrapColumn: 80 }), res);
     });
 
     it("properly reflows - list items ", () => {
@@ -441,7 +459,7 @@ above it when it is all reflowed.\
   microdosing distillery 8-bit humblebrag migas.\
 `;
 
-      expect(autoflow.reflow(text, { wrapColumn: 80 })).toEqual(res);
+      assert.deepEqual(autoflow.reflow(text, { wrapColumn: 80 }), res);
     });
 
     it("properly reflows % comments ", () => {
@@ -460,7 +478,7 @@ above it when it is all reflowed.\
 % microdosing distillery 8-bit humblebrag migas.\
 `;
 
-      expect(autoflow.reflow(text, { wrapColumn: 80 })).toEqual(res);
+      assert.deepEqual(autoflow.reflow(text, { wrapColumn: 80 }), res);
     });
 
     it("properly reflows roxygen comments ", () => {
@@ -479,7 +497,7 @@ above it when it is all reflowed.\
 #' Meditation microdosing distillery 8-bit humblebrag migas.\
 `;
 
-      expect(autoflow.reflow(text, { wrapColumn: 80 })).toEqual(res);
+      assert.deepEqual(autoflow.reflow(text, { wrapColumn: 80 }), res);
     });
 
     it("properly reflows -- comments ", () => {
@@ -498,7 +516,7 @@ above it when it is all reflowed.\
 -- Meditation microdosing distillery 8-bit humblebrag migas.\
 `;
 
-      expect(autoflow.reflow(text, { wrapColumn: 80 })).toEqual(res);
+      assert.deepEqual(autoflow.reflow(text, { wrapColumn: 80 }), res);
     });
 
     it("properly reflows ||| comments ", () => {
@@ -517,7 +535,7 @@ above it when it is all reflowed.\
 ||| Meditation microdosing distillery 8-bit humblebrag migas.\
 `;
 
-      expect(autoflow.reflow(text, { wrapColumn: 80 })).toEqual(res);
+      assert.deepEqual(autoflow.reflow(text, { wrapColumn: 80 }), res);
     });
 
     it("properly reflows ;; comments ", () => {
@@ -536,7 +554,7 @@ above it when it is all reflowed.\
 ;; Meditation microdosing distillery 8-bit humblebrag migas.\
 `;
 
-      expect(autoflow.reflow(text, { wrapColumn: 80 })).toEqual(res);
+      assert.deepEqual(autoflow.reflow(text, { wrapColumn: 80 }), res);
     });
 
     it("does not treat lines starting with a single semicolon as ;; comments", () => {
@@ -555,7 +573,7 @@ tacos pickled fanny pack literally meh pinterest slow-carb. Meditation
 microdosing distillery 8-bit humblebrag migas.\
 `;
 
-      expect(autoflow.reflow(text, { wrapColumn: 80 })).toEqual(res);
+      assert.deepEqual(autoflow.reflow(text, { wrapColumn: 80 }), res);
     });
 
     it("properly reflows > ascii email inclusions ", () => {
@@ -574,7 +592,7 @@ microdosing distillery 8-bit humblebrag migas.\
 > microdosing distillery 8-bit humblebrag migas.\
 `;
 
-      expect(autoflow.reflow(text, { wrapColumn: 80 })).toEqual(res);
+      assert.deepEqual(autoflow.reflow(text, { wrapColumn: 80 }), res);
     });
 
     it("doesn't allow special characters to surpass wrapColumn", () => {
@@ -602,7 +620,7 @@ peer deep down into your heart, and you stare into the depths of yourself: is $P
 by no means for the faint of heart.\
 `;
 
-      expect(autoflow.reflow(test, { wrapColumn: 80 })).toEqual(res);
+      assert.deepEqual(autoflow.reflow(test, { wrapColumn: 80 }), res);
     });
 
     describe("LaTeX", () => {
@@ -623,7 +641,7 @@ by no means for the faint of heart.\
 \\end{verbatim}\
 `;
 
-        expect(autoflow.reflow(text, { wrapColumn: 80 })).toEqual(res);
+        assert.deepEqual(autoflow.reflow(text, { wrapColumn: 80 }), res);
       });
 
       it("properly reflows text inside LaTeX tags", () => {
@@ -643,7 +661,7 @@ by no means for the faint of heart.\
 }\
 `;
 
-        expect(autoflow.reflow(text, { wrapColumn: 80 })).toEqual(res);
+        assert.deepEqual(autoflow.reflow(text, { wrapColumn: 80 }), res);
       });
 
       it("properly reflows text inside nested LaTeX tags", () => {
@@ -667,7 +685,7 @@ by no means for the faint of heart.\
 \\end{enumerate}\
 `;
 
-        expect(autoflow.reflow(text, { wrapColumn: 80 })).toEqual(res);
+        assert.deepEqual(autoflow.reflow(text, { wrapColumn: 80 }), res);
       });
 
       it("does not attempt to reflow a selection that contains only LaTeX tags and nothing else", () => {
@@ -676,7 +694,7 @@ by no means for the faint of heart.\
 \\end{enumerate}\
 `;
 
-        expect(autoflow.reflow(text, { wrapColumn: 5 })).toEqual(text);
+        assert.deepEqual(autoflow.reflow(text, { wrapColumn: 5 }), text);
       });
     });
   });

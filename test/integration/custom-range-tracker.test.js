@@ -1,24 +1,25 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("Autoflow custom range tracking", () => {
   let main, editor;
   beforeEach(async () => {
-    jasmine.useRealClock();
     main = (await lumine.packages.activatePackage("autoflow")).mainModule;
     editor = await lumine.workspace.open();
   });
   afterEach(() => editor.destroy());
 
-  it("cancels source reflow after a selection change without rereading ranges on each check", async () => {
+  it("cancels source reflow after a selection change without rereading ranges on each check", async (t) => {
     const original = "alpha beta gamma delta";
     editor.setText(original);
     editor.selectAll();
     const ranges = editor.getSelectedBufferRanges();
-    const readSelections = spyOn(editor, "getSelectedBufferRanges").and.callThrough();
+    const readSelections = t.mock.method(editor, "getSelectedBufferRanges");
     const pending = main.reflowSourceRanges(editor, ranges, { wrapColumn: 10, tabLength: 2 });
     editor.setCursorBufferPosition([0, 4]);
 
-    await expectAsync(pending).toBeRejectedWith(jasmine.objectContaining({ name: "AbortError" }));
-    expect(editor.getText()).toBe(original);
-    expect(readSelections.calls.count()).toBeLessThanOrEqual(1);
+    await assert.rejects(pending, { name: "AbortError" });
+    assert.equal(editor.getText(), original);
+    assert.ok(readSelections.mock.callCount() <= 1);
   });
 
   it("reflows separate source ranges despite its own intermediate selection changes", async () => {
@@ -48,10 +49,10 @@ describe("Autoflow custom range tracking", () => {
       wrapColumn: 10,
       tabLength: 2,
     });
-    expect(editor.getText()).toBe("alpha beta\ngamma\ndelta\n\none two\nthree four");
-    expect(calls).toBe(2);
+    assert.equal(editor.getText(), "alpha beta\ngamma\ndelta\n\none two\nthree four");
+    assert.equal(calls, 2);
     editor.undo();
-    expect(editor.getText()).toBe(original);
-    expect(buffer.undo()).toBe(false);
+    assert.equal(editor.getText(), original);
+    assert.equal(buffer.undo(), false);
   });
 });
