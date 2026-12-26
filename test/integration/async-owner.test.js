@@ -62,6 +62,6 @@ describe("Autoflow asynchronous owner", () => {
         editor.getParagraphRangesForBufferRows.mock.calls.at(0).arguments[1].signal.aborted,
         true,
       );
-      assert.ok(main.pendingReflows.size === 0);
+      assert.equal(main.pendingReflows.size, 0);
     });
 });

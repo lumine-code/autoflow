@@ -1,4 +1,3 @@
-const { isDeepStrictEqual } = require("node:util");
 const { describe, beforeEach, it } = require("node:test");
 const assert = require("node:assert/strict");
 describe("Autoflow multiple selections", () => {
@@ -73,7 +72,7 @@ describe("Autoflow multiple selections", () => {
     const measure = t.mock.method(editor.getBuffer(), "getTextLengthInRange");
     const read = editor.getTextInRange.bind(editor);
     t.mock.method(editor, "getTextInRange", (range) => {
-      assert.ok(measure.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [range])));
+      globalThis.assertCalledWith(measure, range);
       return read(range);
     });
     dispatch();
